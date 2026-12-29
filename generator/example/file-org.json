@@ -1,0 +1,14 @@
+{
+  "src": {
+    "allow": ["components", "lib"],
+    "files": "kebab-case",
+    "why": "One casing avoids case-only renames, which behave differently on macOS and Linux CI."
+  },
+  "src/components": {
+    "files": "PascalCase | kebab-case",
+    "why": "A component file may be named after the component it exports."
+  },
+  "packages/*": {
+    "allow": ["src", "test", "dist"]
+  }
+}
