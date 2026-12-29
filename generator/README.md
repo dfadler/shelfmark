@@ -2,11 +2,11 @@
 
 Declare directory structure and file naming once, in `shelfmark.json` at the repo root.
 
-    node generate.ts path/to/repo/shelfmark.json          # write configs
-    node generate.ts path/to/repo/shelfmark.json --check  # enforce `allow` and `exports`
-    node --test generate.test.ts
+    cargo run -- path/to/repo/shelfmark.json          # write configs
+    cargo run -- path/to/repo/shelfmark.json --check  # enforce `allow` and `exports`
+    cargo test
 
-Node 24, no dependencies. See `example/shelfmark.json`.
+Rust; `cargo install --path .` puts `shelfmark` on your PATH. See `example/shelfmark.json`.
 
 ## Manifest
 
