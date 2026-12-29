@@ -1,0 +1,71 @@
+# Findings: does layout or naming affect a coding agent?
+
+Runs from 2026-12-29 (UTC). Model `claude-sonnet-5-6[1m]` through a gateway, Claude Code 2.1.348,
+tools limited to Read, Glob, Grep, Edit and Write. The harness and suites are described in
+[README.md](README.md).
+
+## Answer so far
+
+- **Layout made little difference.** No layout won clearly in the larger suite.
+- **File names mattered.** Wrong names caused failures. Meaningless names cost tokens but not correctness.
+
+"Input tokens" below is the median per task, summed over the suite's tasks. Lower is cheaper.
+
+## Layout: small suite (30 entities, 4 tasks, 2 reps over two batches)
+
+| Layout | Passed | Input tokens | vs. flat |
+|---|---|---|---|
+| `flat` | 8/8 | 129,930 | |
+| `by-feature-short-names` | 8/8 | 131,992 | +2% |
+| `by-feature` | 8/8 | 141,222 | +9% |
+| `by-type` | 8/8 | 142,129 | +9% |
+| `deep-nested` | 8/8 | 159,578 | +23% |
+
+## Layout: large suite (150 similarly named entities, 5 tasks, 4 reps over two batches)
+
+| Layout | Passed | Input tokens | vs. flat |
+|---|---|---|---|
+| `flat` | 20/20 | 268,692 | |
+| `by-feature-short-names` | 20/20 | 272,093 | +1% |
+| `by-type` | 20/20 | 291,374 | +8% |
+| `by-feature` | 20/20 | 310,811 | +16% |
+| `deep-nested` | 20/20 | 311,500 | +16% |
+
+Runs of the same layout and task varied by up to 1.9x in input tokens (median 1.3x), which is
+larger than the gaps between layouts. Treat the order as unproven.
+
+## Naming: large suite, flat layout, identical code
+
+| File names | Passed | Input tokens | vs. accurate |
+|---|---|---|---|
+| Accurate | 15/15 | 249,450 | |
+| Stale: the tasks' target entities have swapped names | 19/25 | 335,296 | +34% |
+| Misleading: every file named for another entity and role | 12/15 | 353,893 | +42% |
+| Meaningless: `mod-123.ts` | 15/15 | 434,378 | +74% |
+
+The stale row includes a second batch of 10 runs (9 passed), made to inspect a failure.
+
+All failures (9) were in `change-limit` and `add-field`, under stale or misleading names.
+
+One `change-limit` failure under stale names was inspected. Asked to raise the limit for every kind
+of order, the agent edited the five files named `*-order-validator.ts`. They held the quote
+validators, so five wrong files changed and no right ones. The agent trusted the file name over the
+function name inside it. The `add-field` failures were not inspected.
+
+## What this led to
+
+`generator/generate.ts --check` can require a file's name to match what it exports (the `exports`
+manifest field). Run against the large suite it flagged 0 of the accurately named files, 82 under
+stale names and 776 under misleading and meaningless names. It has not been run on a real repository.
+
+## Limits
+
+- Synthetic, very regular code. Real repositories have irregular names and cross-cutting modules.
+- The stale swaps sit exactly on the files the tasks need, so this is close to a worst case.
+- The agent could not run code or tests, which might catch a wrong-file edit.
+- One model, and 2 to 5 runs per cell: enough for large gaps only.
+
+## Data
+
+The raw rows behind these tables are committed in `results/`, one JSON object per run. Git still ignores
+new files there, so add a later batch with `git add -f`.

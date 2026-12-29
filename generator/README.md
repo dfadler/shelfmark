@@ -1,0 +1,34 @@
+# file-org
+
+Declare directory structure and file naming once, in `file-org.json` at the repo root.
+
+    node generate.ts path/to/repo/file-org.json          # write configs
+    node generate.ts path/to/repo/file-org.json --check  # enforce `allow` and `exports`
+    node --test generate.test.ts
+
+Node 24, no dependencies. See `example/file-org.json`.
+
+## Manifest
+
+Keys are directory globs relative to the manifest (`.` is the root). Unknown keys and case names are errors.
+
+| Field | Meaning |
+| - | - |
+| `allow` | Directory names permitted directly inside. `[]` permits none. |
+| `files` | `kebab-case`, `camelCase`, `PascalCase`, `snake_case`, `SCREAMING_SNAKE_CASE`, `lowercase`; combine with `\|`. Applies to subdirectories until a deeper key sets `files`. |
+| `exports` | Filename pattern (one `*`, extension left off) → export the file must have, e.g. `"*-validator": "validate{name}"`. `{name}` is what `*` matched; case and `-_.` are ignored. Longest pattern wins. Applies to subdirectories until a deeper key sets `exports` (`{}` turns it off). |
+| `why` | Explanation copied into the agent rule. |
+
+## Output
+
+- `.ls-lint.yml` covers `files` only. ls-lint has no rule for permitted child directories or export names, so CI must also run `--check`.
+- `.claude/rules/file-org-*.md`, one per key, loaded when Claude reads, writes or edits a matching file. Files changed through shell commands do not load them.
+
+Generated files are overwritten on each run, and stale generated rules are removed. A file without the generator's marker is never overwritten.
+
+## Limits
+
+- Checked with ls-lint 2.3.2. It does not check dotfiles, extensionless files or directory names (`--check` covers `allow` only). Names with four or more dots are not matched.
+- A naming rule covers every file in its directory. Conventional docs (`README.md`, `CLAUDE.md`, ...) are ignored; give data folders with their own casing a deeper key.
+- `exports` covers JS/TS files and reads them with a regex: `export * from` and destructured exports are not seen. `index.*`, `.d.ts` and files that export nothing are skipped.
+- No hook enforcement.
