@@ -1,12 +1,12 @@
-# file-org
+# shelfmark
 
-Declare directory structure and file naming once, in `file-org.json` at the repo root.
+Declare directory structure and file naming once, in `shelfmark.json` at the repo root.
 
-    node generate.ts path/to/repo/file-org.json          # write configs
-    node generate.ts path/to/repo/file-org.json --check  # enforce `allow` and `exports`
+    node generate.ts path/to/repo/shelfmark.json          # write configs
+    node generate.ts path/to/repo/shelfmark.json --check  # enforce `allow` and `exports`
     node --test generate.test.ts
 
-Node 24, no dependencies. See `example/file-org.json`.
+Node 24, no dependencies. See `example/shelfmark.json`.
 
 ## Manifest
 
@@ -22,7 +22,7 @@ Keys are directory globs relative to the manifest (`.` is the root). Unknown key
 ## Output
 
 - `.ls-lint.yml` covers `files` only. ls-lint has no rule for permitted child directories or export names, so CI must also run `--check`.
-- `.claude/rules/file-org-*.md`, one per key, loaded when Claude reads, writes or edits a matching file. Files changed through shell commands do not load them.
+- `.claude/rules/shelfmark-*.md`, one per key, loaded when Claude reads, writes or edits a matching file. Files changed through shell commands do not load them.
 
 Generated files are overwritten on each run, and stale generated rules are removed. A file without the generator's marker is never overwritten.
 

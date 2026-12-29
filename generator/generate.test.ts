@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("generate, check, and refuse bad input", () => {
-  const root = mkdtempSync(join(tmpdir(), "file-org-"));
-  const manifest = join(root, "file-org.json");
+  const root = mkdtempSync(join(tmpdir(), "shelfmark-"));
+  const manifest = join(root, "shelfmark.json");
   const run = (data: object, ...flags: string[]) => {
     writeFileSync(manifest, JSON.stringify(data));
     return spawnSync(process.execPath, [join(import.meta.dirname, "generate.ts"), manifest, ...flags], { encoding: "utf8" });
@@ -17,7 +17,7 @@ test("generate, check, and refuse bad input", () => {
 
   assert.equal(run(good).status, 0);
   assert.match(readFileSync(join(root, ".ls-lint.yml"), "utf8"), /"src":\n {4}\.\*: "kebab-case"/);
-  assert.match(readFileSync(join(root, ".claude/rules/file-org-src.md"), "utf8"), /^---\npaths:\n {2}- "src\/\*\*"\n---/);
+  assert.match(readFileSync(join(root, ".claude/rules/shelfmark-src.md"), "utf8"), /^---\npaths:\n {2}- "src\/\*\*"\n---/);
 
   assert.equal(run(good, "--check").status, 0);
   mkdirSync(join(root, "src/junk"));
