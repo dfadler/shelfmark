@@ -31,6 +31,9 @@ a shared surcharge, dead files under `src/legacy/`, and a fifth task that traces
 named for another entity and role) and `names-meaningless` (`mod-123.ts`). Code is unchanged, so
 searching file contents still works; `placed` is not meaningful for the last two.
 
+`--suite rules` (`rules.ts`) asks whether shelfmark's generated rules change behaviour: one codebase that
+follows its convention and one that mixes two, each with and without the rules. It needs `cargo`.
+
 ## Limits of the small suite
 
 - Synthetic, very regular code. Real repos have irregular names and cross-cutting modules.
