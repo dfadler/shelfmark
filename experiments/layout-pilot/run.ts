@@ -1,4 +1,4 @@
-// Usage: node run.ts [--reps 3] [--model sonnet] [--budget 20] [--only layout,...] [--gateway] [--suite large|small|naming]
+// Usage: node run.ts [--reps 3] [--model sonnet] [--budget 20] [--only layout,...] [--gateway] [--suite large|small|naming|rules]
 // Runs every layout x task x rep with a headless agent, grades it, and prints a summary.
 // Uses the `claude` CLI's own login. With --gateway it instead uses the gateway set under "env" in
 // ~/.claude/settings.json (which --restricted would otherwise skip), so it also works inside the desktop app.
@@ -9,9 +9,10 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import * as large from "./large.ts";
 import * as small from "./project.ts";
+import * as rules from "./rules.ts";
 import { graderScript } from "./project.ts";
 
-const SUITES = { small, large, naming: { ...large, LAYOUTS: large.NAMING } };
+const SUITES = { small, large, naming: { ...large, LAYOUTS: large.NAMING }, rules };
 
 export function parseStream(jsonl: string) {
   const events = jsonl.split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -34,7 +35,7 @@ export function parseStream(jsonl: string) {
   };
 }
 
-export function grade(root: string, task: string, layout: string, suite: typeof large | typeof small = small): boolean {
+export function grade(root: string, task: string, layout: string, suite: Pick<typeof small, "TASKS"> = small): boolean {
   writeFileSync(join(root, "grade.mjs"), graderScript(suite.TASKS[task]!, layout));
   // agent-written code runs here: allow reading the project only, no writes, processes or network fs
   const r = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${root}`, "grade.mjs"], { cwd: root, timeout: 30_000 });
@@ -49,13 +50,17 @@ export function gatewayEnv(shell: NodeJS.ProcessEnv, settings: Record<string, st
   return Object.fromEntries([...kept, ...added]);
 }
 
-function agent(cwd: string, prompt: string, model: string, env: NodeJS.ProcessEnv) {
+// no user settings, plugins, hooks or memory, so only the layout varies
+const ISOLATED = ["--safe-mode", "--restricted"];
+// --safe-mode also turns off project rules; this loads the project's and still skips the user's
+const PROJECT_RULES = ["--setting-sources", "project"];
+
+function agent(cwd: string, prompt: string, model: string, env: NodeJS.ProcessEnv, isolation: string[]) {
   const r = spawnSync(
     "claude",
     [
       "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
-      // no user settings, plugins, hooks, memory or shell, so only the layout varies
-      "--safe-mode", "--restricted", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+      ...isolation, "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
       "--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits", "--max-budget-usd", "1",
     ],
     { cwd, env, encoding: "utf8", input: "", maxBuffer: 64 * 1024 * 1024, timeout: 600_000 },
@@ -78,6 +83,7 @@ export function summarize(rows: any[]) {
     return {
       layout,
       passed: `${mine.filter((r) => r.pass).length}/${mine.length}`,
+      ...(mine[0].conforms === undefined ? {} : { conforms: `${mine.filter((r) => r.conforms).length}/${mine.length}` }),
       inputTokens: Math.round(perTask("inputTokens")),
       outputTokens: Math.round(perTask("outputTokens")),
       searches: perTask("searches"),
@@ -100,7 +106,7 @@ function main() {
   });
   if (!(values.suite in SUITES)) throw new Error(`unknown suite "${values.suite}"`);
   const suite = SUITES[values.suite as keyof typeof SUITES];
-  const { LAYOUTS, TASKS, render, placedByConvention } = suite;
+  const { LAYOUTS, TASKS, render } = suite;
   const layouts = values.only?.split(",") ?? Object.keys(LAYOUTS);
   for (const l of layouts) if (!LAYOUTS[l]) throw new Error(`unknown layout "${l}"`);
   const reps = Number(values.reps);
@@ -130,20 +136,23 @@ function main() {
     const root = realpathSync(mkdtempSync(join(tmpdir(), "run-")));
     render(root, layout);
     TASKS[task]!.seed?.(root, layout);
-    const metrics = agent(root, TASKS[task]!.prompt, values.model, env);
+    const metrics = values.suite === "rules"
+      ? agent(root, TASKS[task]!.prompt, values.model, { ...env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" }, PROJECT_RULES)
+      : agent(root, TASKS[task]!.prompt, values.model, env, ISOLATED);
     spent += metrics.costUsd;
     // an API or auth failure says nothing about the layout; stop instead of recording noise
     if (metrics.error) throw new Error(`run ${i + 1} failed: ${metrics.error}`);
     const row = {
       suite: values.suite, layout, task, rep, model: values.model, ...metrics,
       pass: grade(root, task, layout, suite),
-      placed: task === "add-entity" ? placedByConvention(root, layout) : undefined,
+      placed: task === "add-entity" && "placedByConvention" in suite ? suite.placedByConvention(root, layout) : undefined,
+      ...("conformance" in suite ? suite.conformance(root, layout, task) : {}),
     };
     rows.push(row);
     appendFileSync(out, JSON.stringify(row) + "\n");
     console.log(`${i + 1}/${order.length} ${layout} ${task} #${rep} ${row.pass ? "pass" : "FAIL"} $${spent.toFixed(2)} total`);
     // a failed project is kept, so you can see what the agent actually did
-    if (row.pass) rmSync(root, { recursive: true, force: true });
+    if (row.pass && (row as any).conforms !== false) rmSync(root, { recursive: true, force: true });
     else console.log(`  kept ${root}`);
   }
   console.table(summarize(rows));

@@ -28,7 +28,7 @@ export const rules = (e: string) => {
   return { threshold: 10 + (i % 5) * 5, discount: 5 + (i % 4) * 5, fee: 100 + i * 7, max: 100 + (i % 3) * 50 };
 };
 
-function source(e: string, role: Role, path: (e: string, r: Role) => string): string {
+export function source(e: string, role: Role, path: (e: string, r: Role) => string): string {
   const E = cap(e);
   const from = (to: string) => {
     const rel = posix.relative(posix.dirname(path(e, role)), to);

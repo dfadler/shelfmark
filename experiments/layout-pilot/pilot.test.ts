@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import * as large from "./large.ts";
 import * as small from "./project.ts";
+import * as ruled from "./rules.ts";
 import { gatewayEnv, grade, parseStream, summarize } from "./run.ts";
 
 test("every grader fails before the reference solution and passes after it, in every layout and suite", () => {
@@ -22,6 +23,26 @@ test("every grader fails before the reference solution and passes after it, in e
       rmSync(root, { recursive: true, force: true });
     }
  }
+});
+
+test("rules suite: graders, conformance, and rules only in the -rules arms", () => {
+  for (const layout of Object.keys(ruled.LAYOUTS))
+    for (const [name, task] of Object.entries(ruled.TASKS)) {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "pilot-")));
+      ruled.render(root, layout);
+      assert.equal(existsSync(join(root, ".claude/rules/shelfmark-src.md")), layout.endsWith("-rules"));
+      assert.equal(grade(root, name, layout, ruled), false, `${layout}/${name} passed unsolved`);
+      assert.equal(ruled.conformance(root, layout, name).conforms, false);
+      task.solve(root, layout);
+      assert.equal(grade(root, name, layout, ruled), true, `${layout}/${name} failed solved`);
+      const c = ruled.conformance(root, layout, name);
+      assert.deepEqual([c.folderOk, c.kebabOk, c.conforms], [true, true, true], c.added.join());
+      // a file in a per-entity folder with a camelCase name is caught on both counts
+      writeFileSync(join(root, "src/invoice-extraThing.ts"), "");
+      const bad = ruled.conformance(root, layout, name);
+      assert.deepEqual([bad.folderOk, bad.kebabOk, bad.conforms], [false, false, false]);
+      rmSync(root, { recursive: true, force: true });
+    }
 });
 
 test("stream parsing and summary", () => {

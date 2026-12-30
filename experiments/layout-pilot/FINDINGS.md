@@ -92,6 +92,32 @@ This was not tested further.
 - The agent could not run code or tests, which might catch a wrong-file edit.
 - One model, and 2 to 5 runs per cell: enough for large gaps only.
 
+## Do the generated rules change what an agent does?
+
+80 runs on 2026-12-30, same model and tools, 10 per cell. Unlike the runs above, these load project
+settings (`--setting-sources project`), because `--safe-mode` turns project rules off; a canary run
+confirmed the difference. Two tasks each add an entity (`warranty`, `gift card`). The code is the
+small suite's 30 entities. "Conforming" means exactly five new files, in the by-type folders, with
+kebab-case names. The prompts name no paths.
+
+| Codebase | Rules | Passed | Conforming | Input tokens |
+|---|---|---|---|---|
+| Consistent: every entity follows the convention | none | 20/20 | 20/20 | 83,189 |
+| Consistent | generated | 20/20 | 20/20 | 69,686 |
+| Mixed: half the entities use `src/coupon/couponService.ts` | none | 20/20 | **7/20** | 99,124 |
+| Mixed | generated | 20/20 | **20/20** | 86,500 |
+
+- **In a mixed codebase the rules decided where new files went.** All 13 misses without rules copied
+  the other convention: a per-entity folder with camelCase names.
+- **In a consistent codebase they changed nothing about placement or naming;** the code was enough.
+- Code behaviour passed in every run. Median input tokens were lower with rules in both codebases;
+  the spread between runs was not analyzed, so treat that as unproven.
+
+Limits: nothing in the mixed code says which convention is intended, so this is the case where a
+rule can help most. It shows the generated rule loads and is followed, not that generated rules beat
+a hand-written `CLAUDE.md`, which was not tested. The rule combined folders, casing and export
+names, so their separate effects are unknown. Synthetic code, two near-identical tasks, one model.
+
 ## Data
 
 The raw rows behind these tables are committed in `results/`, one JSON object per run. Git still ignores
