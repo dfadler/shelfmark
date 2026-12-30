@@ -54,7 +54,7 @@ function name inside it. The `add-field` failures were not inspected.
 
 ## What this led to
 
-`generator/generate.ts --check` can require a file's name to match what it exports (the `exports`
+`shelfmark --check` (in `generator/`) can require a file's name to match what it exports (the `exports`
 manifest field). Run against the large suite it flagged 0 of the accurately named files, 82 under
 stale names and 776 under misleading and meaningless names. It has not been run on a real repository.
 
