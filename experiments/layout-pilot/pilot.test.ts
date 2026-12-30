@@ -25,12 +25,13 @@ test("every grader fails before the reference solution and passes after it, in e
  }
 });
 
-test("rules suite: graders, conformance, and rules only in the -rules arms", () => {
+test("rules suite: graders, conformance, and guidance only in its own arms", () => {
   for (const layout of Object.keys(ruled.LAYOUTS))
     for (const [name, task] of Object.entries(ruled.TASKS)) {
       const root = realpathSync(mkdtempSync(join(tmpdir(), "pilot-")));
       ruled.render(root, layout);
       assert.equal(existsSync(join(root, ".claude/rules/shelfmark-src.md")), layout.endsWith("-rules"));
+      assert.equal(existsSync(join(root, "CLAUDE.md")), layout.endsWith("-claude"));
       assert.equal(grade(root, name, layout, ruled), false, `${layout}/${name} passed unsolved`);
       assert.equal(ruled.conformance(root, layout, name).conforms, false);
       task.solve(root, layout);

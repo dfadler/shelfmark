@@ -1,5 +1,5 @@
-// Do shelfmark's generated rules change what an agent does? Each codebase is rendered without and
-// with the rules. "consistent" follows one convention everywhere; "mixed" keeps it for half the
+// Do shelfmark's generated rules change what an agent does? Each codebase is rendered with no guidance,
+// with the generated rules, and with a hand-written CLAUDE.md. "consistent" follows one convention everywhere; "mixed" keeps it for half the
 // entities and puts the other half in per-entity folders with camelCase file names.
 import { execFileSync } from "node:child_process";
 import { globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -20,6 +20,8 @@ export const LAYOUTS: Record<string, PathFn> = {
   "consistent-rules": intended,
   "mixed-none": mixed,
   "mixed-rules": mixed,
+  "consistent-claude": intended,
+  "mixed-claude": mixed,
 };
 
 export const MANIFEST = {
@@ -36,6 +38,16 @@ export const MANIFEST = {
   },
 };
 
+// What a person might write by hand: the manifest's facts in a few lines of prose.
+export const CLAUDE_MD = `# Conventions
+
+- Code is grouped by kind under \`src/\`: \`models/\`, \`validators/\`, \`repositories/\`, \`services/\`,
+  \`handlers/\`, with shared helpers in \`lib/\`. No per-entity folders.
+- Name files \`<entity>-<kind>.ts\` in kebab-case, for example \`src/services/invoice-service.ts\`.
+- Each file exports what its name says: \`invoice\`, \`validateInvoice\`, \`saveInvoice\`,
+  \`createInvoice\`, \`createInvoiceHandler\`.
+`;
+
 function put(root: string, file: string, text: string) {
   mkdirSync(dirname(join(root, file)), { recursive: true });
   writeFileSync(join(root, file), text);
@@ -47,6 +59,7 @@ export function render(root: string, layout: string) {
   put(root, "src/lib/ids.ts", "let n = 0;\nexport const nextId = (prefix: string) => `${prefix}-${++n}`;\n");
   put(root, "src/lib/money.ts", "export const percentOff = (cents: number, percent: number) => Math.round((cents * (100 - percent)) / 100);\n");
   for (const e of ENTITIES) for (const r of ROLES) put(root, path(e, r), source(e, r, path));
+  if (layout.endsWith("-claude")) put(root, "CLAUDE.md", CLAUDE_MD);
   if (!layout.endsWith("-rules")) return;
   put(root, "shelfmark.json", JSON.stringify(MANIFEST));
   const generator = join(import.meta.dirname, "../../generator/Cargo.toml");

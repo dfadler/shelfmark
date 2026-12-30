@@ -32,7 +32,8 @@ named for another entity and role) and `names-meaningless` (`mod-123.ts`). Code 
 searching file contents still works; `placed` is not meaningful for the last two.
 
 `--suite rules` (`rules.ts`) asks whether shelfmark's generated rules change behaviour: one codebase that
-follows its convention and one that mixes two, each with and without the rules. It needs `cargo`.
+follows its convention and one that mixes two, each with no guidance, with the rules, or with a
+hand-written `CLAUDE.md`. It needs `cargo`.
 
 ## Limits of the small suite
 

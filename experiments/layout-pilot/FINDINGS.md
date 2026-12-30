@@ -115,8 +115,32 @@ kebab-case names. The prompts name no paths.
 
 Limits: nothing in the mixed code says which convention is intended, so this is the case where a
 rule can help most. It shows the generated rule loads and is followed, not that generated rules beat
-a hand-written `CLAUDE.md`, which was not tested. The rule combined folders, casing and export
+a hand-written `CLAUDE.md`, which the next section tests. The rule combined folders, casing and export
 names, so their separate effects are unknown. Synthetic code, two near-identical tasks, one model.
+
+## Do generated rules beat a hand-written `CLAUDE.md`?
+
+Not here. 80 more runs on 2026-12-30, same model, tools, tasks and flags, 10 per cell. The
+`CLAUDE.md` arms get one short root file giving the manifest's facts in prose (folders, casing,
+export names; the text is `CLAUDE_MD` in `rules.ts`) and no generated rule. The rules arms were
+rerun in the same random order.
+
+| Codebase | Guidance | Passed | Conforming | Input tokens |
+|---|---|---|---|---|
+| Consistent | hand-written `CLAUDE.md` | 20/20 | 20/20 | 70,253 |
+| Consistent | generated rules | 20/20 | 20/20 | 69,697 |
+| Mixed | hand-written `CLAUDE.md` | 20/20 | 20/20 | 71,022 |
+| Mixed | generated rules | 20/20 | 20/20 | 86,685 |
+
+- **Placement and naming: a tie.** Both put all five files where the manifest says, every time.
+- **In the mixed codebase the rules cost more input.** Median per run was about 43,000 tokens
+  against 35,000 for `CLAUDE.md`, in both tasks, and every rules run was above every `CLAUDE.md`
+  run. Why was not analyzed; output tokens and cost were close.
+
+Limits: one small directory tree, so one short file holds everything. Path-scoped rules are meant
+for many directories with different conventions, which was not tested. I wrote the `CLAUDE.md`
+knowing the tasks and the manifest, so it is about as good as a hand-written file gets, and nothing
+here tests whether it stays accurate as the code changes.
 
 ## Data
 
