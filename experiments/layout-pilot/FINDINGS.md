@@ -56,7 +56,34 @@ function name inside it. The `add-field` failures were not inspected.
 
 `shelfmark --check` (in `generator/`) can require a file's name to match what it exports (the `exports`
 manifest field). Run against the large suite it flagged 0 of the accurately named files, 82 under
-stale names and 776 under misleading and meaningless names. It has not been run on a real repository.
+stale names and 776 under misleading and meaningless names.
+
+## The same rule on a real repository
+
+Run on 2026-12-29 against a copy of the tracked files of
+[zombie-mermaid](https://github.com/dfadler/zombie-mermaid), local commit `cae85d047`, with the
+catch-all `{".": {"exports": {"*": "{name}"}}}`. It flagged **382 of 476** source files that export
+something (80%).
+
+| Why flagged | Files |
+|---|---|
+| An export contains the whole file name (`parseX` in `x.ts`) | 127 |
+| Name and exports share some words | 106 |
+| Name and exports share no word | 98 |
+| One export has all the name's words, in another order | 28 |
+| Test or config file | 13 |
+| The name's words are spread over several exports | 10 |
+
+In a random sample of 30 from the two "share" rows, each file name fairly described its export names,
+so none looked like a real mistake. File contents and the other flagged files were not checked.
+
+The rule assumes a file is named after one thing it exports, which the synthetic suites always did.
+In the real code many names describe a topic and the file exports several things (`color-utils.ts`).
+Accepting every file whose name's words appear anywhere in its exports would still flag 217 (46%).
+
+Narrow rules may still help: in `demo/components`, 19 of 62 `.tsx` files were flagged, and a folder
+prefix such as `editor-color-field` exporting `ColorField` fits an `"editor-*": "{name}"` pattern.
+This was not tested further.
 
 ## Limits
 
