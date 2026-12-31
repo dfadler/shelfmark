@@ -35,6 +35,9 @@ searching file contents still works; `placed` is not meaningful for the last two
 follows its convention and one that mixes two, each with no guidance, with the rules, or with a
 hand-written `CLAUDE.md`. It needs `cargo`.
 
+`--suite areas` (`areas.ts`) compares the same three arms across 40 packages that each have their own
+convention.
+
 ## Limits of the small suite
 
 - Synthetic, very regular code. Real repos have irregular names and cross-cutting modules.
