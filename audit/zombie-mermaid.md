@@ -83,3 +83,31 @@ Not expressible:
 9. **Generated, vendored, synced and symlinked files**: need an `ignore`/`generatedFrom` marker, or checks report false positives.
 
 Smallest useful extension, in order: `ignore` globs, a per-directory file allowlist with exceptions, `maxFiles`/`maxLines`. Items 3 to 5 need an import-graph or config-coverage check, not a manifest field.
+
+## Drift measurement (2026-12-31): the drift checker was not built
+
+After the experiments, the proposed next direction for `shelfmark` was to catch names and file
+placements that had drifted. This measured how much real drift there is before building anything, at
+commit `a645b1d2b`, read-only.
+
+**Result: very little, and the proposed checker would have caught none of it.**
+
+Drift meant a name that would mislead a search, or a file away from others of its kind against a
+convention the repo follows. 1,479 code files were in scope. A subagent screened about 620 non-test
+files from a short summary of each and about 860 test files by name, folder and imports, then checked
+about 60 candidates against source or git history. The six cases it confirmed were spot-checked.
+
+| Case | Strength |
+|---|---|
+| `__tests__/demo-diagram-page-client.test.ts` tests a file renamed to `demo/diagram-type-client.tsx` | Clear stale name |
+| Four tests in `src/__tests__/` and one in `__tests__/` import only one package but sit outside its test folder | Debatable: later commits moved such tests into packages, while `CONTRIBUTING.md` still allows `src/__tests__/` |
+
+- The export-name check skips files that export nothing, as tests do.
+- A placement rule on file names cannot tell which package a test belongs to; only its imports do.
+- No production source file was confirmed stale or misplaced. Those files were not read in full.
+- About 30 more tests import one package plus its dependencies and were not counted. Counting them
+  would give about 36 placement cases.
+
+**Decision:** stop. No drift check or placement rule is added, and `shelfmark` stays as it is. One
+repository with consistent conventions cannot show that drift is rare elsewhere. Measuring another
+repository is the cheap way to reopen this.
