@@ -215,7 +215,8 @@ fn ours(path: &Path) -> Result<bool> {
     Ok(fs::read_to_string(path)?.contains(MARKER))
 }
 
-fn generate(root: &Path, entries: &[Entry]) -> Result<()> {
+/// Every file the manifest produces, with its contents.
+fn outputs(root: &Path, entries: &[Entry]) -> Result<Vec<(PathBuf, String)>> {
     let rules_dir = root.join(".claude/rules");
     let mut outputs = vec![(root.join(".ls-lint.yml"), ls_lint(entries))];
     for e in entries {
@@ -230,6 +231,65 @@ fn generate(root: &Path, entries: &[Entry]) -> Result<()> {
         }
         outputs.push((file, claude_rule(e)));
     }
+    Ok(outputs)
+}
+
+/// Generated rules on disk that the manifest no longer produces.
+fn stale(root: &Path, outputs: &[(PathBuf, String)]) -> Result<Vec<PathBuf>> {
+    let rules_dir = root.join(".claude/rules");
+    let mut found = Vec::new();
+    if !rules_dir.is_dir() {
+        return Ok(found);
+    }
+    for item in fs::read_dir(rules_dir)? {
+        let f = item?.path();
+        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        if name.starts_with("shelfmark-")
+            && name.ends_with(".md")
+            && !outputs.iter().any(|(o, _)| *o == f)
+            && ours(&f)?
+        {
+            found.push(f);
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// Generated files that are missing, edited or left over.
+fn check_generated(root: &Path, entries: &[Entry]) -> Result<usize> {
+    let outputs = outputs(root, entries)?;
+    let mut bad = 0;
+    for (f, text) in &outputs {
+        if fs::read(f).ok().as_deref() != Some(text.as_bytes()) {
+            let file = f.strip_prefix(root)?.display();
+            eprintln!("{file}: missing or out of date; run shelfmark without --check");
+            bad += 1;
+        }
+    }
+    for f in stale(root, &outputs)? {
+        let file = f.strip_prefix(root)?.display();
+        eprintln!("{file}: no longer in the manifest; run shelfmark without --check");
+        bad += 1;
+    }
+    Ok(bad)
+}
+
+/// A key that matches no directory checks nothing, which is usually a typo.
+fn check_keys(entries: &[Entry], dirs: &[PathBuf]) -> Result<usize> {
+    let mut bad = 0;
+    for e in entries {
+        if matching(&e.glob, dirs)?.is_empty() {
+            eprintln!("\"{}\": matches no directory", e.glob);
+            bad += 1;
+        }
+    }
+    Ok(bad)
+}
+
+fn generate(root: &Path, entries: &[Entry]) -> Result<()> {
+    let rules_dir = root.join(".claude/rules");
+    let outputs = outputs(root, entries)?;
     // check every target before writing any of them
     for (f, _) in &outputs {
         if f.exists() && !ours(f)? {
@@ -241,17 +301,9 @@ fn generate(root: &Path, entries: &[Entry]) -> Result<()> {
         }
     }
     fs::create_dir_all(&rules_dir)?;
-    for item in fs::read_dir(&rules_dir)? {
-        let f = item?.path();
-        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-        if name.starts_with("shelfmark-")
-            && name.ends_with(".md")
-            && !outputs.iter().any(|(o, _)| *o == f)
-            && ours(&f)?
-        {
-            fs::remove_file(&f)?;
-            println!("removed stale {}", f.display());
-        }
+    for f in stale(root, &outputs)? {
+        fs::remove_file(&f)?;
+        println!("removed stale {}", f.display());
     }
     for (f, text) in &outputs {
         fs::write(f, text)?;
@@ -449,7 +501,10 @@ fn run() -> Result<bool> {
     let entries = load(&manifest)?;
     if args.iter().any(|a| a == "--check") {
         let (dirs, files) = walk(root, &entries)?;
-        let bad = check_allow(&entries, &dirs)? + check_exports(root, &entries, &dirs, &files)?;
+        let bad = check_generated(root, &entries)?
+            + check_keys(&entries, &dirs)?
+            + check_allow(&entries, &dirs)?
+            + check_exports(root, &entries, &dirs, &files)?;
         return Ok(bad == 0);
     }
     generate(root, &entries)?;

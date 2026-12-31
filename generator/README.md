@@ -3,7 +3,7 @@
 Declare directory structure and file naming once, in `shelfmark.json` at the repo root.
 
     cargo run -- path/to/repo/shelfmark.json          # write configs
-    cargo run -- path/to/repo/shelfmark.json --check  # enforce `allow` and `exports`
+    cargo run -- path/to/repo/shelfmark.json --check  # fail on violations or outdated output
     cargo test
 
 Rust; `cargo install --path .` puts `shelfmark` on your PATH. See `example/shelfmark.json`.
@@ -23,6 +23,8 @@ Keys are directory globs relative to the manifest (`.` is the root). Unknown key
 
 - `.ls-lint.yml` covers `files` only. ls-lint has no rule for permitted child directories or export names, so CI must also run `--check`.
 - `.claude/rules/shelfmark-*.md`, one per key, loaded when Claude reads, writes or edits a matching file. Files changed through shell commands do not load them.
+
+`--check` also fails when a generated file is missing, edited or left over, and when a key matches no directory, so commit the generated files.
 
 Generated files are overwritten on each run, and stale generated rules are removed. A file without the generator's marker is never overwritten.
 
