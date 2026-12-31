@@ -142,6 +142,32 @@ for many directories with different conventions, which was not tested. I wrote t
 knowing the tasks and the manifest, so it is about as good as a hand-written file gets, and nothing
 here tests whether it stays accurate as the code changes.
 
+## Do path-scoped rules beat one file when there are many directories?
+
+This run could not tell: the agent placed and named files correctly even with no guidance.
+
+60 runs on 2026-12-30, same model and flags, 20 per arm (4 tasks, 5 reps). `areas.ts` renders 40
+packages, each with its own folder names, file name pattern and export names, 800 source files in
+all. In every package half the entities break its convention with per-entity camelCase folders. The
+`CLAUDE.md` arm gets one 40-row table (about 8,800 characters); the rules arm gets 40 generated
+rules, of which the ones matching the files it reads load. A probe confirmed both.
+
+| Guidance | Passed | Conforming | Input tokens | Output tokens | Files read |
+|---|---|---|---|---|---|
+| none | 20/20 | 20/20 | 236,430 | 16,942 | 52 |
+| generated rules | 20/20 | 20/20 | 212,519 | 12,743 | 30 |
+| hand-written `CLAUDE.md` | 20/20 | 20/20 | 211,631 | 10,738 | 20 |
+
+Figures are the median per task, summed over the four tasks. "Conforming" means exactly the five
+expected files, each exporting the expected name.
+
+- **No arm can be ranked on conformance.** All 60 runs were correct, so guidance had nothing to fix.
+  In the earlier mixed codebase, 13 of 20 runs without guidance got it wrong. Why this one did not
+  was not analyzed. It differs in several ways, including the prompt, which names the package and
+  asks for its conventions.
+- **Cost:** rules and `CLAUDE.md` used about the same input. Both used less than no guidance.
+  `CLAUDE.md` had the lowest output and read the fewest files. The spread between runs was large.
+
 ## Data
 
 The raw rows behind these tables are committed in `results/`, one JSON object per run. Git still ignores

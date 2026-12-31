@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import * as large from "./large.ts";
 import * as small from "./project.ts";
+import * as areas from "./areas.ts";
 import * as ruled from "./rules.ts";
 import { gatewayEnv, grade, parseStream, summarize } from "./run.ts";
 
@@ -42,6 +43,25 @@ test("rules suite: graders, conformance, and guidance only in its own arms", () 
       writeFileSync(join(root, "src/invoice-extraThing.ts"), "");
       const bad = ruled.conformance(root, layout, name);
       assert.deepEqual([bad.folderOk, bad.kebabOk, bad.conforms], [false, false, false]);
+      rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("areas suite: distinct conventions, guidance per arm, graders and conformance", () => {
+  assert.equal(new Set(areas.AREAS.map((a) => JSON.stringify(areas.manifest()[`packages/${a}/src`]))).size, areas.AREAS.length);
+  for (const layout of Object.keys(areas.LAYOUTS))
+    for (const [name, task] of Object.entries(areas.TASKS)) {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "pilot-")));
+      areas.render(root, layout);
+      assert.equal(existsSync(join(root, ".claude/rules/shelfmark-packages-billing-src.md")), layout === "rules");
+      assert.equal(existsSync(join(root, "CLAUDE.md")), layout === "claude");
+      assert.equal(grade(root, name, layout, areas), false, `${layout}/${name} passed unsolved`);
+      assert.equal(areas.conformance(root, layout, name).conforms, false);
+      task.solve(root, layout);
+      assert.equal(grade(root, name, layout, areas), true, `${layout}/${name} failed solved`);
+      assert.equal(areas.conformance(root, layout, name).conforms, true, areas.conformance(root, layout, name).added.join());
+      writeFileSync(join(root, "packages/billing/src/extraThing.ts"), "");
+      assert.equal(areas.conformance(root, layout, name).conforms, false);
       rmSync(root, { recursive: true, force: true });
     }
 });

@@ -1,4 +1,4 @@
-// Usage: node run.ts [--reps 3] [--model sonnet] [--budget 20] [--only layout,...] [--gateway] [--suite large|small|naming|rules]
+// Usage: node run.ts [--reps 3] [--model sonnet] [--budget 20] [--only layout,...] [--gateway] [--suite large|small|naming|rules|areas]
 // Runs every layout x task x rep with a headless agent, grades it, and prints a summary.
 // Uses the `claude` CLI's own login. With --gateway it instead uses the gateway set under "env" in
 // ~/.claude/settings.json (which --restricted would otherwise skip), so it also works inside the desktop app.
@@ -7,12 +7,13 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmS
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import * as areas from "./areas.ts";
 import * as large from "./large.ts";
 import * as small from "./project.ts";
 import * as rules from "./rules.ts";
 import { graderScript } from "./project.ts";
 
-const SUITES = { small, large, naming: { ...large, LAYOUTS: large.NAMING }, rules };
+const SUITES = { small, large, naming: { ...large, LAYOUTS: large.NAMING }, rules, areas };
 
 export function parseStream(jsonl: string) {
   const events = jsonl.split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -136,7 +137,7 @@ function main() {
     const root = realpathSync(mkdtempSync(join(tmpdir(), "run-")));
     render(root, layout);
     TASKS[task]!.seed?.(root, layout);
-    const metrics = values.suite === "rules"
+    const metrics = values.suite === "rules" || values.suite === "areas"
       ? agent(root, TASKS[task]!.prompt, values.model, { ...env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" }, PROJECT_RULES)
       : agent(root, TASKS[task]!.prompt, values.model, env, ISOLATED);
     spent += metrics.costUsd;
